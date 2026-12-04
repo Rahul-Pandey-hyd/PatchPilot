@@ -1,0 +1,17 @@
+patchpilot:
+  projects:
+    - id: dotc-admin
+      name: DOTC Admin
+      repository: example-org/pcs-dotc-admin-services
+      base-branch: master
+      ado-organization: example-organization
+      ado-project: Crew Scheduling
+      working-directory: 'C:\repos\pcs-dotc-admin-services'
+  agent:
+    # Native executable path is supplied through PATCHPILOT_COPILOT.
+    # Configure least-privilege rules after inspecting `copilot help permissions`.
+    # Planning should allow repository reading only, not editing or external writes.
+    planning-tools: []
+    # Implementation needs the repository-specific tools, checks, and PR capabilities.
+    # Leave empty to block write-capable agent execution until explicitly configured.
+    implementation-tools: []

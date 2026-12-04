@@ -1,0 +1,38 @@
+spring:
+  application:
+    name: PatchPilot
+  datasource:
+    url: jdbc:hsqldb:file:./data/patchpilot;shutdown=true
+    username: SA
+    password: ""
+  sql:
+    init:
+      mode: always
+  thymeleaf:
+    cache: true
+  mvc:
+    problemdetails:
+      enabled: false
+server:
+  address: 127.0.0.1
+  port: 8080
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        same-site: strict
+  error:
+    include-message: never
+    include-stacktrace: never
+patchpilot:
+  github-token: ${GITHUB_TOKEN:}
+  ado-token: ${AZURE_DEVOPS_PAT:}
+  agent:
+    executable: ${PATCHPILOT_COPILOT:}
+    implementation-agent: ${PATCHPILOT_AGENT:}
+    plugin-directory: ${PATCHPILOT_PLUGIN:}
+    timeout-seconds: 1800
+    # Tool permissions are administrator-controlled, never supplied by a form.
+    planning-tools: []
+    implementation-tools: []
+  projects: []

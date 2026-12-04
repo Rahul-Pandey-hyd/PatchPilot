@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta th:if="${job.active()}" name="patchpilot-refresh" content="3">
+    <title>Job - PatchPilot</title>
+    <link rel="stylesheet" th:href="@{/styles.css}">
+    <script defer th:src="@{/jobs.js}"></script>
+</head>
+<body>
+<header><a th:href="@{/}">PatchPilot</a><span>Job details</span></header>
+<main>
+    <h1 th:text="${job.operation}"></h1>
+    <p><strong th:text="${job.status}"></strong> &middot; <span th:text="${job.id}"></span></p>
+    <p class="notice" role="status" th:text="${job.message}"></p>
+    <p th:if="${job.active()}">This page refreshes while the job is active. No agent output is streamed to your browser.</p>
+    <form th:if="${job.active()}" th:action="@{/jobs/{id}/cancel(id=${job.id})}" method="post">
+        <button type="submit" class="danger">Request cancellation</button>
+    </form>
+
+    <section th:if="${scan != null}">
+        <h2>Collection completeness</h2>
+        <table>
+            <thead><tr><th>Project</th><th>Source</th><th>Status</th><th>Count</th><th>Details</th></tr></thead>
+            <tbody><tr th:each="source : ${scan.sources}">
+                <td th:text="${projectNames[source.projectId]}"></td><td th:text="${source.source}"></td>
+                <td th:text="${source.status}"></td><td th:text="${source.count == null ? 'Unknown' : source.count}"></td>
+                <td th:text="${source.message}"></td>
+            </tr></tbody>
+        </table>
+        <h2>Categorized findings</h2>
+        <div class="badges"><span th:each="entry : ${counts}" th:text="${entry.key + ': ' + entry.value}"></span></div>
+        <p th:if="${scan.findings.isEmpty()}">No findings were collected. Check source completeness above before interpreting this as clean.</p>
+        <form th:unless="${scan.findings.isEmpty()}" th:action="@{/stories/preview}" method="post">
+            <input type="hidden" name="submissionId" th:value="${submissionId}">
+            <input type="hidden" name="scanId" th:value="${job.id}">
+            <div class="filters">
+                <label>Filter by severity <select id="severity-filter">
+                    <option value="">All</option><option>CRITICAL</option><option>HIGH</option>
+                    <option>MEDIUM</option><option>LOW</option><option>UNKNOWN</option>
+                </select></label>
+            </div>
+            <article th:each="finding : ${scan.findings}" th:attr="data-severity=${finding.severity}">
+                <label class="choice">
+                    <input type="checkbox" name="findingIds" th:value="${finding.id}">
+                    <strong th:text="${finding.title}"></strong>
+                </label>
+                <p><span class="badge" th:text="${finding.severity}"></span>
+                    <span th:text="${projectNames[finding.projectId] + ' / ' + finding.source + ' / ' + finding.category}"></span></p>
+                <p th:text="${finding.packageName + ' ' + finding.filePath}"></p>
+                <details><summary>Evidence</summary><pre th:text="${finding.description}"></pre></details>
+                <a th:if="${#strings.startsWith(finding.sourceUrl, 'https://github.com/')}" th:href="${finding.sourceUrl}" rel="noreferrer">Source alert</a>
+            </article>
+            <button type="submit">Draft User Stories for selected findings</button>
+        </form>
+    </section>
+
+    <section th:if="${draft != null}">
+        <h2>Review story preview</h2>
+        <p>No ADO stories have been created by this preview. Approve only the exact proposed stories you want created.</p>
+        <form th:action="@{/stories/create}" method="post">
+            <input type="hidden" name="submissionId" th:value="${submissionId}">
+            <input type="hidden" name="draftId" th:value="${draft.id}">
+            <input type="hidden" name="revision" th:value="${draft.revision}">
+            <article th:each="story : ${draft.stories}">
+                <label class="choice"><input type="checkbox" name="storyIds" th:value="${story.id}">
+                    <strong th:text="${story.title}"></strong></label>
+                <p th:text="${projectNames[story.projectId]}"></p>
+                <pre th:text="${story.description}"></pre>
+                <h3>Acceptance criteria</h3>
+                <ol><li th:each="criterion : ${story.acceptanceCriteria}" th:text="${criterion}"></li></ol>
+                <details><summary>Selected finding IDs</summary><p th:text="${story.findingIds}"></p></details>
+            </article>
+            <label class="choice"><input type="checkbox" name="approved" value="true" required>
+                I approve creation of the selected stories at this displayed revision.</label>
+            <button type="submit">Approve and create User Stories</button>
+        </form>
+    </section>
+
+    <section th:if="${plan != null}">
+        <h2>Implementation plan - approval required</h2>
+        <p>The plan has not been implemented. Approval permits changes, checks, commits, and PR creation, but never merge or deployment.</p>
+        <pre th:text="${plan.markdown}"></pre>
+        <form th:action="@{/implementations/approve}" method="post">
+            <input type="hidden" name="submissionId" th:value="${submissionId}">
+            <input type="hidden" name="planId" th:value="${plan.id}">
+            <input type="hidden" name="revision" th:value="${plan.revision}">
+            <label class="choice"><input type="checkbox" name="approved" value="true" required>
+                I approve this exact plan for implementation in an isolated worktree.</label>
+            <button type="submit">Approve and implement</button>
+        </form>
+    </section>
+
+    <section th:if="${createdStories != null}">
+        <h2>Created User Stories</h2>
+        <p th:each="story : ${createdStories}">
+            <a th:href="${story.adoUrl}" rel="noreferrer" th:text="${'#' + story.adoId + ' ' + story.title}"></a>
+        </p>
+        <a th:href="@{/}">Return to console to prepare implementation plans</a>
+    </section>
+
+    <section th:if="${implementation != null}">
+        <h2>Pull request created</h2>
+        <p><a th:href="${implementation.pullRequestUrl}" rel="noreferrer">Open remediation PR</a></p>
+        <pre th:text="${implementation.summary}"></pre>
+        <p>Alert resolution is pending source verification after merge and analysis.</p>
+    </section>
+
+    <section th:if="${resultText != null}">
+        <h2>Result</h2><pre th:text="${resultText}"></pre>
+        <p>PR creation does not establish alert resolution. Verify the source alert after merge and analysis.</p>
+        <a th:href="@{/}">Return to stories and jobs</a>
+    </section>
+</main>
+</body>
+</html>

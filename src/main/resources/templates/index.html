@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PatchPilot</title>
+    <link rel="stylesheet" th:href="@{/styles.css}">
+</head>
+<body>
+<header><a th:href="@{/}">PatchPilot</a><span>Security remediation, in one place</span></header>
+<main>
+    <h1>Remediation console</h1>
+    <p class="notice">Local pilot. External writes require explicit approval. PR creation does not mean an alert is resolved.</p>
+    <section>
+        <h2>Integration readiness</h2>
+        <p>GitHub credential: <strong th:text="${githubReady ? 'Configured' : 'Missing GITHUB_TOKEN'}"></strong></p>
+        <p>ADO credential: <strong th:text="${adoReady ? 'Configured' : 'Missing AZURE_DEVOPS_PAT'}"></strong></p>
+        <p>Copilot executable: <strong th:text="${agentReady ? 'Configured; authentication and permissions still required' : 'Missing PATCHPILOT_COPILOT'}"></strong></p>
+    </section>
+    <section>
+        <h2>1. Select projects</h2>
+        <p th:if="${projects.isEmpty()}">No projects configured. Add projects in config/application.yaml as described in README.md.</p>
+        <form th:unless="${projects.isEmpty()}" th:action="@{/scans}" method="post">
+            <input type="hidden" name="submissionId" th:value="${submissionId}">
+            <label class="choice" th:each="project : ${projects}">
+                <input type="checkbox" name="projectIds" th:value="${project.id}">
+                <span><strong th:text="${project.name}"></strong> <span th:text="${project.repository}"></span></span>
+            </label>
+            <button type="submit">Collect Dependabot and code-scanning alerts</button>
+        </form>
+    </section>
+    <section>
+        <h2>2. Recent jobs</h2>
+        <p th:if="${jobs.isEmpty()}">No jobs yet. Collection starts only when you submit selected projects.</p>
+        <table th:unless="${jobs.isEmpty()}">
+            <thead><tr><th>Operation</th><th>Status</th><th>Submitted (UTC)</th><th>Details</th></tr></thead>
+            <tbody><tr th:each="job : ${jobs}">
+                <td th:text="${job.operation}"></td><td th:text="${job.status}"></td>
+                <td th:text="${job.createdAt}"></td>
+                <td><a th:href="@{/jobs/{id}(id=${job.id})}">Open job</a></td>
+            </tr></tbody>
+        </table>
+    </section>
+    <section>
+        <h2>3. Created User Stories</h2>
+        <p th:if="${stories.isEmpty()}">Approve a story preview to create ADO User Stories.</p>
+        <article th:each="story : ${stories}">
+            <h3><a th:href="${story.adoUrl}" rel="noreferrer" th:text="${'#' + story.adoId + ' ' + story.title}"></a></h3>
+            <p th:text="${projectNames[story.projectId]}"></p>
+            <p>Last observed ADO revision: <span th:text="${story.adoRevision}"></span>. Revision is refreshed before planning.</p>
+            <form th:action="@{/implementations/plan}" method="post">
+                <input type="hidden" name="submissionId" th:value="${submissionId}">
+                <input type="hidden" name="storyId" th:value="${story.id}">
+                <button type="submit">Prepare implementation plan</button>
+            </form>
+        </article>
+    </section>
+</main>
+<footer>PatchPilot &middot; Spring MVC + Thymeleaf &middot; local single-user pilot</footer>
+</body>
+</html>
